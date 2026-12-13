@@ -1,0 +1,6 @@
+{
+  "name": "Kỷ Yếu Lớp 10A2",
+  "description": "Lưu bút và thư viện kỷ yếu trực tuyến lớp 10A2: đăng tải ảnh, video, album riêng từng thành viên, đồng bộ thời gian thực, xuất PDF ngoại tuyến và bảo mật hai lớp.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

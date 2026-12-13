@@ -1,0 +1,289 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Quản trị viên được cấp quyền quản lý nội dung lớp 10A2",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "grantedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "grantedBy", "createdAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Cài đặt cá nhân hóa giao diện, thông báo đẩy và trạng thái đọc (riêng tư từng tài khoản)",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "darkMode": { "type": "boolean" },
+        "accentTheme": { "type": "string", "enum": ["cinnabar", "cobalt", "amber", "forest", "ink", "plum", "teal"] },
+        "surfaceTone": { "type": "string", "enum": ["paper", "crisp", "slate", "warm"] },
+        "fontScale": { "type": "string", "enum": ["sm", "md", "lg"] },
+        "heroLayout": { "type": "string", "enum": ["split", "banner"] },
+        "headingFont": { "type": "string", "enum": ["editorial", "modern"] },
+        "notifyNewPosts": { "type": "boolean" },
+        "notifyComments": { "type": "boolean" },
+        "notifyAlbums": { "type": "boolean" },
+        "notifyAnnouncements": { "type": "boolean" },
+        "browserPushEnabled": { "type": "boolean" },
+        "autoCloudBackup": { "type": "boolean" },
+        "lastReadNotificationMs": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "darkMode", "accentTheme", "surfaceTone", "fontScale", "heroLayout", "headingFont", "notifyNewPosts", "notifyComments", "notifyAlbums", "notifyAnnouncements", "browserPushEnabled", "autoCloudBackup", "lastReadNotificationMs", "updatedAt"]
+    },
+    "UserSecurity": {
+      "title": "UserSecurity",
+      "description": "Cấu hình xác thực hai lớp (2FA TOTP) và mã khôi phục riêng tư",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "twoFactorEnabled": { "type": "boolean" },
+        "totpSecret": { "type": "string", "maxLength": 64 },
+        "recoveryCodeHashes": { "type": "array" },
+        "lastVerifiedMs": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "twoFactorEnabled", "totpSecret", "recoveryCodeHashes", "lastVerifiedMs", "updatedAt"]
+    },
+    "ClassMember": {
+      "title": "ClassMember",
+      "description": "Hồ sơ kỷ yếu công khai trong lớp 10A2 (không chứa PII nhạy cảm)",
+      "type": "object",
+      "properties": {
+        "classCode": { "type": "string", "enum": ["10A2"] },
+        "rollNumber": { "type": "string", "minLength": 1, "maxLength": 10 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "nickname": { "type": "string", "maxLength": 60 },
+        "roleTitle": { "type": "string", "maxLength": 60 },
+        "bio": { "type": "string", "maxLength": 500 },
+        "quote": { "type": "string", "maxLength": 240 },
+        "birthDayLabel": { "type": "string", "maxLength": 20 },
+        "avatarUrl": { "type": "string", "maxLength": 350000 },
+        "accentSeed": { "type": "string", "maxLength": 30 },
+        "linkedUid": { "type": "string", "maxLength": 128 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["classCode", "rollNumber", "fullName", "nickname", "roleTitle", "bio", "quote", "birthDayLabel", "avatarUrl", "accentSeed", "linkedUid", "createdBy", "createdAt", "updatedAt"]
+    },
+    "MemberGuestbookNote": {
+      "title": "MemberGuestbookNote",
+      "description": "Lời nhắn lưu bút kỷ niệm gửi riêng cho một thành viên lớp 10A2",
+      "type": "object",
+      "properties": {
+        "classCode": { "type": "string", "enum": ["10A2"] },
+        "memberId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["classCode", "memberId", "authorId", "authorName", "message", "createdAt"]
+    },
+    "MemberAlbum": {
+      "title": "MemberAlbum",
+      "description": "Album ảnh/video riêng biệt gắn với từng thành viên lớp 10A2",
+      "type": "object",
+      "properties": {
+        "classCode": { "type": "string", "enum": ["10A2"] },
+        "memberId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "coverUrl": { "type": "string", "maxLength": 450000 },
+        "visibility": { "type": "string", "enum": ["class", "private"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["classCode", "memberId", "memberName", "title", "description", "coverUrl", "visibility", "ownerId", "ownerName", "createdAt", "updatedAt"]
+    },
+    "MemoryPost": {
+      "title": "MemoryPost",
+      "description": "Bài đăng kỷ niệm (ảnh hoặc video) thuộc lớp 10A2 và album thành viên",
+      "type": "object",
+      "properties": {
+        "classCode": { "type": "string", "enum": ["10A2"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "caption": { "type": "string", "maxLength": 2000 },
+        "mediaType": { "type": "string", "enum": ["image", "video"] },
+        "mediaUrl": { "type": "string", "minLength": 1, "maxLength": 550000 },
+        "posterUrl": { "type": "string", "maxLength": 450000 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "eventDate": { "type": "string", "maxLength": 30 },
+        "location": { "type": "string", "maxLength": 100 },
+        "albumId": { "type": "string", "maxLength": 128 },
+        "memberId": { "type": "string", "maxLength": 128 },
+        "memberName": { "type": "string", "maxLength": 80 },
+        "tags": { "type": "array" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["approved", "hidden"] },
+        "likesCount": { "type": "number" },
+        "commentsCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["classCode", "title", "caption", "mediaType", "mediaUrl", "posterUrl", "category", "eventDate", "location", "albumId", "memberId", "memberName", "tags", "authorId", "authorName", "status", "likesCount", "commentsCount", "createdAt", "updatedAt"]
+    },
+    "PostLike": {
+      "title": "PostLike",
+      "description": "Lượt yêu thích bài kỷ niệm (1 lượt/thành viên)",
+      "type": "object",
+      "properties": {
+        "classCode": { "type": "string", "enum": ["10A2"] },
+        "postId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["classCode", "postId", "userId", "createdAt"]
+    },
+    "PostComment": {
+      "title": "PostComment",
+      "description": "Bình luận kỷ niệm dưới mỗi bài ảnh/video",
+      "type": "object",
+      "properties": {
+        "classCode": { "type": "string", "enum": ["10A2"] },
+        "postId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["classCode", "postId", "authorId", "authorName", "content", "createdAt"]
+    },
+    "ClassNotification": {
+      "title": "ClassNotification",
+      "description": "Thông báo thời gian thực khi có bài viết mới, bình luận, album hoặc thông báo quản trị",
+      "type": "object",
+      "properties": {
+        "classCode": { "type": "string", "enum": ["10A2"] },
+        "type": { "type": "string", "enum": ["new_post", "comment", "new_album", "announcement"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 360 },
+        "targetPostId": { "type": "string", "maxLength": 128 },
+        "targetMemberId": { "type": "string", "maxLength": 128 },
+        "targetRecipientId": { "type": "string", "maxLength": 128 },
+        "actorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["classCode", "type", "title", "body", "targetPostId", "targetMemberId", "targetRecipientId", "actorId", "actorName", "createdAt"]
+    },
+    "CloudBackup": {
+      "title": "CloudBackup",
+      "description": "Bản sao lưu đám mây tự động hoặc thủ công của kỷ yếu lớp 10A2",
+      "type": "object",
+      "properties": {
+        "classCode": { "type": "string", "enum": ["10A2"] },
+        "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "triggerType": { "type": "string", "enum": ["auto", "manual"] },
+        "memberCount": { "type": "number" },
+        "albumCount": { "type": "number" },
+        "postCount": { "type": "number" },
+        "summary": { "type": "string", "maxLength": 500 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["classCode", "label", "triggerType", "memberCount", "albumCount", "postCount", "summary", "createdBy", "createdByName", "createdAt"]
+    },
+    "SeatingChart": {
+      "title": "SeatingChart",
+      "description": "Sơ đồ chỗ ngồi lớp học theo từng năm học (Lớp 10, 11, 12)",
+      "type": "object",
+      "properties": {
+        "classCode": { "type": "string", "enum": ["10A2"] },
+        "grade": { "type": "string", "enum": ["10", "11", "12"] },
+        "schoolYear": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "classLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "roomName": { "type": "string", "maxLength": 80 },
+        "homeroomTeacher": { "type": "string", "maxLength": 80 },
+        "semesterNote": { "type": "string", "maxLength": 240 },
+        "rows": { "type": "number" },
+        "seats": { "type": "object" },
+        "seatNotes": { "type": "object" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedByName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["classCode", "grade", "schoolYear", "classLabel", "roomName", "homeroomTeacher", "semesterNote", "rows", "seats", "seatNotes", "updatedBy", "updatedByName", "createdAt", "updatedAt"]
+    },
+    "ClassAppearance": {
+      "title": "ClassAppearance",
+      "description": "Ảnh bìa trang chủ và thông điệp mở đầu đồng bộ cho cả lớp 10A2",
+      "type": "object",
+      "properties": {
+        "classCode": { "type": "string", "enum": ["10A2"] },
+        "coverImageUrl": { "type": "string", "minLength": 1, "maxLength": 450000 },
+        "coverPosition": { "type": "string", "enum": ["center", "top", "bottom"] },
+        "coverKicker": { "type": "string", "maxLength": 100 },
+        "coverCaption": { "type": "string", "maxLength": 160 },
+        "heroTitle": { "type": "string", "maxLength": 140 },
+        "heroSubtitle": { "type": "string", "maxLength": 360 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedByName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["classCode", "coverImageUrl", "coverPosition", "coverKicker", "coverCaption", "heroTitle", "heroSubtitle", "updatedBy", "updatedByName", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Danh sách quản trị viên lớp 10A2"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Cài đặt riêng tư (settings) và xác thực hai lớp (security) cô lập theo từng tài khoản"
+    },
+    "/members/{memberId}": {
+      "schema": { "$ref": "#/entities/ClassMember" },
+      "description": "Danh bạ thành viên lớp 10A2"
+    },
+    "/members/{memberId}/guestbook/{noteId}": {
+      "schema": { "$ref": "#/entities/MemberGuestbookNote" },
+      "description": "Lưu bút kỷ niệm dành riêng cho từng thành viên"
+    },
+    "/albums/{albumId}": {
+      "schema": { "$ref": "#/entities/MemberAlbum" },
+      "description": "Album ảnh và video riêng biệt theo từng thành viên"
+    },
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/MemoryPost" },
+      "description": "Bài đăng ảnh và video kỷ niệm lớp 10A2"
+    },
+    "/posts/{postId}/likes/{likeUserId}": {
+      "schema": { "$ref": "#/entities/PostLike" },
+      "description": "Lượt yêu thích của thành viên cho từng bài viết"
+    },
+    "/posts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/PostComment" },
+      "description": "Bình luận kỷ niệm trên từng bài đăng"
+    },
+    "/classNotifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/ClassNotification" },
+      "description": "Thông báo đẩy thời gian thực cho thành viên lớp 10A2"
+    },
+    "/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/CloudBackup" },
+      "description": "Lịch sử bản sao lưu đám mây tự động và thủ công"
+    },
+    "/seatingCharts/{chartId}": {
+      "schema": { "$ref": "#/entities/SeatingChart" },
+      "description": "Sơ đồ chỗ ngồi lớp 10A2 qua 3 năm học (Lớp 10, 11, 12)"
+    },
+    "/classAppearance/{configId}": {
+      "schema": { "$ref": "#/entities/ClassAppearance" },
+      "description": "Cấu hình ảnh bìa và tiêu đề trang chủ kỷ yếu lớp 10A2"
+    }
+  }
+}

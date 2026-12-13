@@ -1,0 +1,584 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== PRIMITIVES ====================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerified() && request.auth.token.email == 'tailieucuaphuong1612@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // ==================== VALIDATION BLUEPRINTS ====================
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'grantedBy', 'createdAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && isValidId(data.grantedBy) && data.grantedBy == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'darkMode', 'accentTheme', 'surfaceTone', 'fontScale',
+          'heroLayout', 'headingFont',
+          'notifyNewPosts', 'notifyComments', 'notifyAlbums', 'notifyAnnouncements',
+          'browserPushEnabled', 'autoCloudBackup', 'lastReadNotificationMs', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'darkMode', 'accentTheme', 'surfaceTone', 'fontScale',
+          'heroLayout', 'headingFont',
+          'notifyNewPosts', 'notifyComments', 'notifyAlbums', 'notifyAnnouncements',
+          'browserPushEnabled', 'autoCloudBackup', 'lastReadNotificationMs', 'updatedAt'
+        ])
+        && isValidId(data.ownerId) && data.ownerId == userId
+        && data.darkMode is bool
+        && data.accentTheme in ['cinnabar', 'cobalt', 'amber', 'forest', 'ink', 'plum', 'teal']
+        && data.surfaceTone in ['paper', 'crisp', 'slate', 'warm']
+        && data.fontScale in ['sm', 'md', 'lg']
+        && data.heroLayout in ['split', 'banner']
+        && data.headingFont in ['editorial', 'modern']
+        && data.notifyNewPosts is bool
+        && data.notifyComments is bool
+        && data.notifyAlbums is bool
+        && data.notifyAnnouncements is bool
+        && data.browserPushEnabled is bool
+        && data.autoCloudBackup is bool
+        && data.lastReadNotificationMs is number && data.lastReadNotificationMs >= 0
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserSecurity(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'twoFactorEnabled', 'totpSecret', 'recoveryCodeHashes', 'lastVerifiedMs', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'twoFactorEnabled', 'totpSecret', 'recoveryCodeHashes', 'lastVerifiedMs', 'updatedAt'
+        ])
+        && isValidId(data.ownerId) && data.ownerId == userId
+        && data.twoFactorEnabled is bool
+        && data.totpSecret is string && data.totpSecret.size() <= 64
+        && data.recoveryCodeHashes is list && data.recoveryCodeHashes.size() <= 10
+        && (data.recoveryCodeHashes.size() == 0 || data.recoveryCodeHashes[0] is string)
+        && data.lastVerifiedMs is number && data.lastVerifiedMs >= 0
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClassMember(data) {
+      return data.keys().hasAll([
+          'classCode', 'rollNumber', 'fullName', 'nickname', 'roleTitle',
+          'bio', 'quote', 'birthDayLabel', 'avatarUrl', 'accentSeed',
+          'linkedUid', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'classCode', 'rollNumber', 'fullName', 'nickname', 'roleTitle',
+          'bio', 'quote', 'birthDayLabel', 'avatarUrl', 'accentSeed',
+          'linkedUid', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.classCode == '10A2'
+        && data.rollNumber is string && data.rollNumber.size() >= 1 && data.rollNumber.size() <= 10
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 80
+        && data.nickname is string && data.nickname.size() <= 60
+        && data.roleTitle is string && data.roleTitle.size() <= 60
+        && data.bio is string && data.bio.size() <= 500
+        && data.quote is string && data.quote.size() <= 240
+        && data.birthDayLabel is string && data.birthDayLabel.size() <= 20
+        && data.avatarUrl is string && data.avatarUrl.size() <= 350000
+        && data.accentSeed is string && data.accentSeed.size() <= 30
+        && data.linkedUid is string && data.linkedUid.size() <= 128
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGuestbookNote(data, memberId) {
+      return data.keys().hasAll(['classCode', 'memberId', 'authorId', 'authorName', 'message', 'createdAt'])
+        && data.keys().hasOnly(['classCode', 'memberId', 'authorId', 'authorName', 'message', 'createdAt'])
+        && data.classCode == '10A2'
+        && isValidId(data.memberId) && data.memberId == memberId
+        && isValidId(data.authorId) && data.authorId == request.auth.uid
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAlbum(data) {
+      return data.keys().hasAll([
+          'classCode', 'memberId', 'memberName', 'title', 'description',
+          'coverUrl', 'visibility', 'ownerId', 'ownerName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'classCode', 'memberId', 'memberName', 'title', 'description',
+          'coverUrl', 'visibility', 'ownerId', 'ownerName', 'createdAt', 'updatedAt'
+        ])
+        && data.classCode == '10A2'
+        && isValidId(data.memberId)
+        && data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 80
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.description is string && data.description.size() <= 500
+        && data.coverUrl is string && data.coverUrl.size() <= 450000
+        && data.visibility in ['class', 'private']
+        && isValidId(data.ownerId)
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPost(data) {
+      return data.keys().hasAll([
+          'classCode', 'title', 'caption', 'mediaType', 'mediaUrl', 'posterUrl',
+          'category', 'eventDate', 'location', 'albumId', 'memberId', 'memberName',
+          'tags', 'authorId', 'authorName', 'status', 'likesCount', 'commentsCount',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'classCode', 'title', 'caption', 'mediaType', 'mediaUrl', 'posterUrl',
+          'category', 'eventDate', 'location', 'albumId', 'memberId', 'memberName',
+          'tags', 'authorId', 'authorName', 'status', 'likesCount', 'commentsCount',
+          'createdAt', 'updatedAt'
+        ])
+        && data.classCode == '10A2'
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.caption is string && data.caption.size() <= 2000
+        && data.mediaType in ['image', 'video']
+        && data.mediaUrl is string && data.mediaUrl.size() >= 1 && data.mediaUrl.size() <= 550000
+        && data.posterUrl is string && data.posterUrl.size() <= 450000
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.eventDate is string && data.eventDate.size() <= 30
+        && data.location is string && data.location.size() <= 100
+        && data.albumId is string && data.albumId.size() <= 128
+        && data.memberId is string && data.memberId.size() <= 128
+        && data.memberName is string && data.memberName.size() <= 80
+        && data.tags is list && data.tags.size() <= 8
+        && (data.tags.size() == 0 || data.tags[0] is string)
+        && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.status in ['approved', 'hidden']
+        && data.likesCount is number && data.likesCount >= 0
+        && data.commentsCount is number && data.commentsCount >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPostLike(data, postId, likeUserId) {
+      return data.keys().hasAll(['classCode', 'postId', 'userId', 'createdAt'])
+        && data.keys().hasOnly(['classCode', 'postId', 'userId', 'createdAt'])
+        && data.classCode == '10A2'
+        && isValidId(data.postId) && data.postId == postId
+        && isValidId(data.userId) && data.userId == likeUserId && data.userId == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPostComment(data, postId) {
+      return data.keys().hasAll(['classCode', 'postId', 'authorId', 'authorName', 'content', 'createdAt'])
+        && data.keys().hasOnly(['classCode', 'postId', 'authorId', 'authorName', 'content', 'createdAt'])
+        && data.classCode == '10A2'
+        && isValidId(data.postId) && data.postId == postId
+        && isValidId(data.authorId) && data.authorId == request.auth.uid
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidClassNotification(data) {
+      return data.keys().hasAll([
+          'classCode', 'type', 'title', 'body', 'targetPostId', 'targetMemberId',
+          'targetRecipientId', 'actorId', 'actorName', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'classCode', 'type', 'title', 'body', 'targetPostId', 'targetMemberId',
+          'targetRecipientId', 'actorId', 'actorName', 'createdAt'
+        ])
+        && data.classCode == '10A2'
+        && data.type in ['new_post', 'comment', 'new_album', 'announcement']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 360
+        && data.targetPostId is string && data.targetPostId.size() <= 128
+        && data.targetMemberId is string && data.targetMemberId.size() <= 128
+        && data.targetRecipientId is string && data.targetRecipientId.size() <= 128
+        && isValidId(data.actorId) && data.actorId == request.auth.uid
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 80
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCloudBackup(data) {
+      return data.keys().hasAll([
+          'classCode', 'label', 'triggerType', 'memberCount', 'albumCount',
+          'postCount', 'summary', 'createdBy', 'createdByName', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'classCode', 'label', 'triggerType', 'memberCount', 'albumCount',
+          'postCount', 'summary', 'createdBy', 'createdByName', 'createdAt'
+        ])
+        && data.classCode == '10A2'
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 120
+        && data.triggerType in ['auto', 'manual']
+        && data.memberCount is number && data.memberCount >= 0
+        && data.albumCount is number && data.albumCount >= 0
+        && data.postCount is number && data.postCount >= 0
+        && data.summary is string && data.summary.size() <= 500
+        && isValidId(data.createdBy) && data.createdBy == request.auth.uid
+        && data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 80
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSeatingChart(data) {
+      return data.keys().hasAll([
+          'classCode', 'grade', 'schoolYear', 'classLabel', 'roomName',
+          'homeroomTeacher', 'semesterNote', 'rows', 'seats', 'seatNotes',
+          'updatedBy', 'updatedByName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'classCode', 'grade', 'schoolYear', 'classLabel', 'roomName',
+          'homeroomTeacher', 'semesterNote', 'rows', 'seats', 'seatNotes',
+          'updatedBy', 'updatedByName', 'createdAt', 'updatedAt'
+        ])
+        && data.classCode == '10A2'
+        && data.grade in ['10', '11', '12']
+        && data.schoolYear is string && data.schoolYear.size() >= 1 && data.schoolYear.size() <= 40
+        && data.classLabel is string && data.classLabel.size() >= 1 && data.classLabel.size() <= 40
+        && data.roomName is string && data.roomName.size() <= 80
+        && data.homeroomTeacher is string && data.homeroomTeacher.size() <= 80
+        && data.semesterNote is string && data.semesterNote.size() <= 240
+        && data.rows is number && data.rows >= 3 && data.rows <= 6
+        && data.seats is map && data.seats.size() <= 48
+        && data.seatNotes is map && data.seatNotes.size() <= 48
+        && isValidId(data.updatedBy) && data.updatedBy == request.auth.uid
+        && data.updatedByName is string && data.updatedByName.size() >= 1 && data.updatedByName.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClassAppearance(data) {
+      return data.keys().hasAll([
+          'classCode', 'coverImageUrl', 'coverPosition', 'coverKicker', 'coverCaption',
+          'heroTitle', 'heroSubtitle', 'updatedBy', 'updatedByName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'classCode', 'coverImageUrl', 'coverPosition', 'coverKicker', 'coverCaption',
+          'heroTitle', 'heroSubtitle', 'updatedBy', 'updatedByName', 'createdAt', 'updatedAt'
+        ])
+        && data.classCode == '10A2'
+        && data.coverImageUrl is string && data.coverImageUrl.size() >= 1 && data.coverImageUrl.size() <= 450000
+        && data.coverPosition in ['center', 'top', 'bottom']
+        && data.coverKicker is string && data.coverKicker.size() <= 100
+        && data.coverCaption is string && data.coverCaption.size() <= 160
+        && data.heroTitle is string && data.heroTitle.size() <= 140
+        && data.heroSubtitle is string && data.heroSubtitle.size() <= 360
+        && isValidId(data.updatedBy) && data.updatedBy == request.auth.uid
+        && data.updatedByName is string && data.updatedByName.size() >= 1 && data.updatedByName.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ==================== COLLECTION RULES ====================
+
+    // 1. Admins (RBAC source of truth)
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isBootstrapAdmin() || (isSignedIn() && existing().uid == request.auth.uid);
+      allow create: if isVerified() && isValidId(adminId)
+        && isValidAdminRecord(incoming())
+        && incoming().uid == adminId
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(adminId) && isAdmin();
+    }
+
+    // 2. User Private Settings & 2FA Security (Strict Owner Isolation)
+    match /users/{userId}/private/{docId} {
+      allow get: if isOwner(userId) && isValidId(userId) && (docId == 'settings' || docId == 'security');
+      allow list: if false;
+      allow create: if isVerified() && isOwner(userId) && isValidId(userId)
+        && incoming().updatedAt == request.time
+        && (
+          (docId == 'settings' && isValidUserSettings(incoming(), userId)) ||
+          (docId == 'security' && isValidUserSecurity(incoming(), userId))
+        );
+      allow update: if isVerified() && isOwner(userId) && isValidId(userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && (
+          (docId == 'settings' && isValidUserSettings(incoming(), userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'darkMode', 'accentTheme', 'surfaceTone', 'fontScale',
+              'heroLayout', 'headingFont',
+              'notifyNewPosts', 'notifyComments', 'notifyAlbums', 'notifyAnnouncements',
+              'browserPushEnabled', 'autoCloudBackup', 'lastReadNotificationMs', 'updatedAt'
+            ])) ||
+          (docId == 'security' && isValidUserSecurity(incoming(), userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'twoFactorEnabled', 'totpSecret', 'recoveryCodeHashes', 'lastVerifiedMs', 'updatedAt'
+            ]))
+        );
+      allow delete: if isVerified() && isOwner(userId) && isValidId(userId) && (docId == 'settings' || docId == 'security');
+    }
+
+    // 3. Class 10A2 Members Directory (Zero PII)
+    match /members/{memberId} {
+      allow get: if isSignedIn() && isValidId(memberId) && existing().classCode == '10A2';
+      allow list: if isSignedIn() && existing().classCode == '10A2';
+      allow create: if isVerified() && isValidId(memberId)
+        && isValidClassMember(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(memberId)
+        && isValidClassMember(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'rollNumber', 'fullName', 'nickname', 'roleTitle', 'bio', 'quote',
+            'birthDayLabel', 'avatarUrl', 'accentSeed', 'linkedUid', 'updatedAt'
+          ])) ||
+          ((existing().createdBy == request.auth.uid || existing().linkedUid == request.auth.uid)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'nickname', 'bio', 'quote', 'birthDayLabel', 'avatarUrl', 'updatedAt'
+            ]))
+        );
+      allow delete: if isVerified() && isValidId(memberId) && isAdmin();
+
+      // 3a. Member Guestbook Notes (Master Gate)
+      match /guestbook/{noteId} {
+        allow get: if isSignedIn() && isValidId(memberId) && isValidId(noteId)
+          && existing().classCode == '10A2'
+          && exists(/databases/$(database)/documents/members/$(memberId));
+        allow list: if isSignedIn() && existing().classCode == '10A2' && existing().memberId == memberId;
+        allow create: if isVerified() && isValidId(memberId) && isValidId(noteId)
+          && isValidGuestbookNote(incoming(), memberId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/members/$(memberId));
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(memberId) && isValidId(noteId)
+          && exists(/databases/$(database)/documents/members/$(memberId))
+          && (existing().authorId == request.auth.uid || isAdmin());
+      }
+    }
+
+    // 4. Individual Member Albums
+    match /albums/{albumId} {
+      allow get: if isSignedIn() && isValidId(albumId)
+        && existing().classCode == '10A2'
+        && (existing().visibility == 'class' || existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn()
+        && existing().classCode == '10A2'
+        && (existing().visibility == 'class' || existing().ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerified() && isValidId(albumId)
+        && isValidAlbum(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/members/$(incoming().memberId));
+      allow update: if isVerified() && isValidId(albumId)
+        && isValidAlbum(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().memberId == existing().memberId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'coverUrl', 'visibility', 'memberName', 'updatedAt'
+          ])) ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'coverUrl', 'visibility', 'updatedAt'
+          ]))
+        );
+      allow delete: if isVerified() && isValidId(albumId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 5. Memory Posts (Photos & Videos)
+    match /posts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId)
+        && existing().classCode == '10A2'
+        && (existing().status == 'approved' || existing().authorId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn()
+        && existing().classCode == '10A2'
+        && (existing().status == 'approved' || existing().authorId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerified() && isValidId(postId)
+        && isValidPost(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().status == 'approved'
+        && incoming().likesCount == 0
+        && incoming().commentsCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(postId)
+        && isValidPost(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Tier 1: Admin moderation & editing
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'caption', 'category', 'eventDate', 'location', 'albumId',
+            'memberId', 'memberName', 'tags', 'status', 'likesCount', 'commentsCount', 'updatedAt'
+          ])) ||
+          // Tier 2: Author editing own post content
+          (existing().authorId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'caption', 'category', 'eventDate', 'location', 'albumId',
+            'memberId', 'memberName', 'tags', 'updatedAt'
+          ])) ||
+          // Tier 3: Atomic like toggle verified via existsAfter on /likes/{uid}
+          (existing().status == 'approved'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt'])
+            && (
+              (incoming().likesCount == existing().likesCount + 1
+                && existsAfter(/databases/$(database)/documents/posts/$(postId)/likes/$(request.auth.uid))) ||
+              (incoming().likesCount == existing().likesCount - 1
+                && !existsAfter(/databases/$(database)/documents/posts/$(postId)/likes/$(request.auth.uid)))
+            )) ||
+          // Tier 4: Comment counter update by 1
+          (existing().status == 'approved'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount', 'updatedAt'])
+            && (incoming().commentsCount == existing().commentsCount + 1 || incoming().commentsCount == existing().commentsCount - 1))
+        );
+      allow delete: if isVerified() && isValidId(postId)
+        && (existing().authorId == request.auth.uid || isAdmin());
+
+      // 5a. Post Likes (Master Gate)
+      match /likes/{likeUserId} {
+        allow get: if isSignedIn() && isValidId(postId) && isValidId(likeUserId)
+          && existing().classCode == '10A2'
+          && exists(/databases/$(database)/documents/posts/$(postId));
+        allow list: if isSignedIn() && existing().classCode == '10A2' && existing().postId == postId;
+        allow create: if isVerified() && isValidId(postId) && isValidId(likeUserId)
+          && likeUserId == request.auth.uid
+          && isValidPostLike(incoming(), postId, likeUserId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/posts/$(postId));
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(postId) && isValidId(likeUserId)
+          && likeUserId == request.auth.uid
+          && exists(/databases/$(database)/documents/posts/$(postId));
+      }
+
+      // 5b. Post Comments (Master Gate)
+      match /comments/{commentId} {
+        allow get: if isSignedIn() && isValidId(postId) && isValidId(commentId)
+          && existing().classCode == '10A2'
+          && exists(/databases/$(database)/documents/posts/$(postId));
+        allow list: if isSignedIn() && existing().classCode == '10A2' && existing().postId == postId;
+        allow create: if isVerified() && isValidId(postId) && isValidId(commentId)
+          && isValidPostComment(incoming(), postId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/posts/$(postId));
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(postId) && isValidId(commentId)
+          && exists(/databases/$(database)/documents/posts/$(postId))
+          && (existing().authorId == request.auth.uid || isAdmin());
+      }
+    }
+
+    // 6. Real-Time Class Notifications
+    match /classNotifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && existing().classCode == '10A2';
+      allow list: if isSignedIn() && existing().classCode == '10A2';
+      allow create: if isVerified() && isValidId(notificationId)
+        && isValidClassNotification(incoming())
+        && incoming().createdAt == request.time
+        && (incoming().type != 'announcement' || isAdmin());
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(notificationId) && isAdmin();
+    }
+
+    // 7. Automatic & Manual Cloud Backups
+    match /backups/{backupId} {
+      allow get: if isSignedIn() && isValidId(backupId)
+        && existing().classCode == '10A2'
+        && (existing().createdBy == request.auth.uid || isAdmin());
+      allow list: if isSignedIn()
+        && existing().classCode == '10A2'
+        && (existing().createdBy == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerified() && isValidId(backupId)
+        && isValidCloudBackup(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(backupId) && isAdmin();
+    }
+
+    // 8. 3-Year Classroom Seating Charts (Grades 10, 11, 12)
+    match /seatingCharts/{chartId} {
+      allow get: if isSignedIn() && isValidId(chartId) && existing().classCode == '10A2';
+      allow list: if isSignedIn() && existing().classCode == '10A2';
+      allow create: if isVerified() && isValidId(chartId)
+        && isValidSeatingChart(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(chartId)
+        && isValidSeatingChart(incoming())
+        && incoming().grade == existing().grade
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'schoolYear', 'classLabel', 'roomName', 'homeroomTeacher', 'semesterNote',
+            'rows', 'seats', 'seatNotes', 'updatedBy', 'updatedByName', 'updatedAt'
+          ])) ||
+          (incoming().diff(existing()).affectedKeys().hasOnly([
+            'roomName', 'homeroomTeacher', 'semesterNote', 'rows',
+            'seats', 'seatNotes', 'updatedBy', 'updatedByName', 'updatedAt'
+          ]))
+        );
+      allow delete: if isVerified() && isValidId(chartId) && isAdmin();
+    }
+
+    // 9. Class Appearance (Shared Cover Photo & Hero Message)
+    match /classAppearance/{configId} {
+      allow get: if isSignedIn() && isValidId(configId) && existing().classCode == '10A2';
+      allow list: if isSignedIn() && existing().classCode == '10A2';
+      allow create: if isVerified() && isValidId(configId)
+        && isValidClassAppearance(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(configId)
+        && isValidClassAppearance(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'coverImageUrl', 'coverPosition', 'coverKicker', 'coverCaption',
+          'heroTitle', 'heroSubtitle', 'updatedBy', 'updatedByName', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(configId) && isAdmin();
+    }
+  }
+}
